@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- Adaptive icons live in -v26 by convention; minSdk already guarantees the API level. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+    <!-- The connect help text quotes the `--profile` flag verbatim. -->
+    <issue id="TypographyDashes">
+        <ignore path="src/main/res/values/strings.xml" />
+        <ignore path="src/main/res/values-zh/strings.xml" />
+    </issue>
+</lint>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DSH</string>
+    <string name="brand_icon_description">DeepSeek Harness</string>
+
+    <string name="connect_title">DeepSeek Harness</string>
+    <string name="connect_subtitle">Connect to a DSH Host</string>
+    <string name="connect_hint">http://192.168.1.10:3080</string>
+    <string name="connect_action">Connect</string>
+    <string name="connect_paste">Paste login link</string>
+    <string name="connect_recent">Recent hosts</string>
+    <string name="connect_help">Run `dsh --profile web --host &lt;this computer\'s LAN IP&gt;` on your computer. Sign in on the page it prints with a login link, a token, or an approved device pairing.</string>
+    <string name="connect_invalid">Enter an http:// or https:// address.</string>
+    <string name="connect_clipboard_empty">The clipboard has no link.</string>
+    <string name="connect_remove_message">Remove this host from the list?</string>
+    <string name="connect_remove_confirm">Remove</string>
+
+    <string name="error_title">Can\'t reach the Host</string>
+    <string name="error_body">Check that the DSH Host is running and that this device can reach it.</string>
+    <string name="error_retry">Retry</string>
+    <string name="error_change_host">Change host</string>
+
+    <string name="connect_run_local">Run on this device</string>
+    <string name="local_host_subtitle">Running on this device</string>
+    <string name="local_host_unpacking">Preparing the runtime…</string>
+    <string name="local_host_starting">Starting the Host…</string>
+    <string name="local_host_retry">Try again</string>
+    <string name="local_host_use_computer">Connect to a computer</string>
+    <string name="local_host_timeout">The Host did not start in time.</string>
+    <string name="local_host_exited">The Host stopped (exit code %1$d).</string>
+    <string name="local_host_unsupported">This device\'s processor is not supported by the bundled runtime.</string>
+
+    <string name="back_to_exit">Press back again to exit</string>
+    <string name="download_description">Downloading from DSH</string>
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_saved">Saved to Downloads/%1$s</string>
+    <string name="download_failed">Download failed</string>
+    <string name="file_chooser_unavailable">No file picker is available</string>
+    <string name="web_permission_denied">The page\'s camera or microphone request was denied</string>
+    <string name="storage_permission_denied">Storage permission is required to save downloads</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dsh_surface">#FF101114</color>
+    <color name="dsh_text_primary">#FFF5F6F8</color>
+    <color name="dsh_text_secondary">#FF9CA3AF</color>
+    <color name="dsh_accent">#FFF5F6F8</color>
+    <color name="dsh_on_accent">#FF111318</color>
+</resources>

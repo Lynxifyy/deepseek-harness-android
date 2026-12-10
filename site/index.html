@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="DeepSeek Harness for Android — the full DSH agent on your phone, no computer needed. Same client, icons, and features as desktop, or use it straight from your browser.">
+<title>DeepSeek Harness for Android</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#top">
+    <img src="icon.png" alt="" width="28" height="28">
+    <span>DeepSeek Harness</span>
+  </a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#browser">Browser</a>
+    <a href="#download">Download</a>
+    <a class="gh" href="https://github.com/Lynxifyy/deepseek-harness-android" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <img class="hero-icon" src="icon.png" alt="DeepSeek Harness">
+    <h1>DeepSeek Harness <span>for Android</span></h1>
+    <p class="tagline">The full agent harness on your phone — same UI, same icons, same models, same everything. No computer. No setup.</p>
+    <div class="hero-actions">
+      <a class="btn primary" href="#download">Get the APK</a>
+      <a class="btn ghost" href="#browser">Use it in your browser</a>
+    </div>
+    <p class="meta">arm64-v8a &middot; Android 8.0+ &middot; <span class="version" id="version-badge">version</span></p>
+  </section>
+
+  <section class="feature-grid" id="features">
+    <article>
+      <h3>Runs the Host on the device</h3>
+      <p>The app ships the <code>dsh</code> Host and Node runtime. First launch unpacks it, then it serves the real Web client on a loopback port — exactly the process a computer would run.</p>
+    </article>
+    <article>
+      <h3>Same client, same everything</h3>
+      <p>Drop-downs, menus, settings, chat, sessions, tools — all rendered by the identical Web client the browser and desktop apps use, with no parallel Android reimplementation.</p>
+    </article>
+    <article>
+      <h3>Out of the box</h3>
+      <p>No terminal, no LAN IP, no pairing. Open the app, pick a workspace, start talking to the agent.</p>
+    </article>
+    <article>
+      <h3>Connect to a computer too</h3>
+      <p>Prefer a stronger machine? The connect screen keeps the classic flow: recent hosts, login links, tokens, and approved-pairing sign-in.</p>
+    </article>
+    <article>
+      <h3>Native shell</h3>
+      <p>System file picker, downloads through Android&rsquo;s DownloadManager and MediaStore, camera and microphone permission bridging, edge-to-edge insets.</p>
+    </article>
+    <article>
+      <h3>Sessions persist</h3>
+      <p>History, workspaces, and every model-visible message are logged to durable session files on the device.</p>
+    </article>
+  </section>
+
+  <section class="browser" id="browser">
+    <h2>Prefer a browser?</h2>
+    <p>The same agent canvas runs in any browser. The Host is one command on the machine with your models — or the Android app itself — and the Web client is the same code this app renders.</p>
+    <pre><code>pnpm dsh --profile web --host 192.168.1.10</code></pre>
+    <p class="caption">Open <code>http://192.168.1.10:3080</code> from any device, or start the web profile on the phone&rsquo;s own Host for a zero-network experience.</p>
+    <a class="btn ghost" href="https://github.com/Lynxifyy/deepseek-harness-android/blob/master/apps/android/README.md" target="_blank" rel="noopener">Read the docs</a>
+  </section>
+
+  <section class="download" id="download">
+    <h2>Install</h2>
+    <p id="dl-hint">Grab the latest self-contained APK from the release, enable &ldquo;Install from unknown sources&rdquo;, and open it.</p>
+    <a class="btn primary big" id="dl-button" href="https://github.com/Lynxifyy/deepseek-harness-android/releases/latest" target="_blank" rel="noopener">Download the APK</a>
+    <p class="meta" id="dl-meta">Fetching the latest release…</p>
+  </section>
+</main>
+
+<footer>
+  <p>DeepSeek Harness for Android &middot; built on <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noopener">deepseek-harness</a>.</p>
+</footer>
+
+<script>
+(function () {
+  fetch("https://api.github.com/repos/Lynxifyy/deepseek-harness-android/releases/latest")
+    .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then(release => {
+      const asset = (release.assets || []).find(a => a.name.endsWith(".apk"));
+      const badge = document.getElementById("version-badge");
+      if (release.tag_name) badge.textContent = release.tag_name;
+      if (asset) {
+        document.getElementById("dl-button").href = asset.browser_download_url;
+        document.getElementById("dl-button").textContent = "Download " + asset.name;
+        const size = (asset.size / 1048576).toFixed(0) + " MB";
+        const updated = new Date(release.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+        document.getElementById("dl-meta").textContent = release.tag_name + " · " + size + " · released " + updated;
+      }
+    })
+    .catch(() => {
+      document.getElementById("dl-meta").textContent = "No release published yet.";
+    });
+})();
+</script>
+</body>
+</html>

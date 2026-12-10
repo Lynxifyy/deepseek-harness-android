@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DSH</string>
+    <string name="brand_icon_description">DeepSeek Harness</string>
+
+    <string name="connect_title">DeepSeek Harness</string>
+    <string name="connect_subtitle">连接到 DSH 主机</string>
+    <string name="connect_hint">http://192.168.1.10:3080</string>
+    <string name="connect_action">连接</string>
+    <string name="connect_paste">粘贴登录链接</string>
+    <string name="connect_recent">最近的主机</string>
+    <string name="connect_help">在电脑上运行 `dsh --profile web --host &lt;本机局域网 IP&gt;`，然后用登录链接、令牌或已批准的设备配对登录它打印出的页面。</string>
+    <string name="connect_invalid">请输入 http:// 或 https:// 地址。</string>
+    <string name="connect_clipboard_empty">剪贴板中没有链接。</string>
+    <string name="connect_remove_message">要从列表中移除此主机吗？</string>
+    <string name="connect_remove_confirm">移除</string>
+
+    <string name="error_title">无法连接到主机</string>
+    <string name="error_body">请确认 DSH 主机正在运行，并且此设备可以访问它。</string>
+    <string name="error_retry">重试</string>
+    <string name="error_change_host">更换主机</string>
+
+    <string name="connect_run_local">在此设备上运行</string>
+    <string name="local_host_subtitle">正在此设备上运行</string>
+    <string name="local_host_unpacking">正在准备运行环境…</string>
+    <string name="local_host_starting">正在启动 Host…</string>
+    <string name="local_host_retry">重试</string>
+    <string name="local_host_use_computer">连接到电脑</string>
+    <string name="local_host_timeout">Host 启动超时。</string>
+    <string name="local_host_exited">Host 已停止（退出码 %1$d）。</string>
+    <string name="local_host_unsupported">内置运行环境不支持此设备的处理器。</string>
+
+    <string name="back_to_exit">再按一次返回键退出</string>
+    <string name="download_description">正在从 DSH 下载</string>
+    <string name="download_started">正在下载 %1$s</string>
+    <string name="download_saved">已保存到 Downloads/%1$s</string>
+    <string name="download_failed">下载失败</string>
+    <string name="file_chooser_unavailable">没有可用的文件选择器</string>
+    <string name="web_permission_denied">页面请求的摄像头或麦克风权限被拒绝</string>
+    <string name="storage_permission_denied">需要存储权限才能保存下载</string>
+</resources>
