@@ -17,6 +17,8 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Message;
+import android.os.SystemClock;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
@@ -39,6 +41,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -51,6 +54,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Hosts the DSH Web application in a WebView so the Android build renders the same client, icons,
@@ -73,13 +77,23 @@ public final class MainActivity extends Activity {
     private static final int REQUEST_STORAGE_PERMISSION = 12;
 
     private static final String JS_BRIDGE_NAME = "DshAndroid";
+    private static final int RENDERER_CRASH_LIMIT = 3;
+    private static final long RENDERER_CRASH_WINDOW_MS = 30_000;
 
     private View root;
+    private View appBar;
+    private View backButton;
+    private View refreshButton;
     private WebView webView;
     private ProgressBar pageProgress;
+    private View popupLayer;
+    private FrameLayout popupContainer;
+    private TextView popupTitle;
+    private WebView popupView;
     private View connectPanel;
     private View errorPanel;
     private View bootPanel;
+    private TextView bootTitle;
     private TextView bootStatus;
     private ProgressBar bootProgress;
     private Button bootRetryButton;
@@ -96,10 +110,19 @@ public final class MainActivity extends Activity {
     private Runnable pendingStorageAction;
     private boolean downloadBridgeInstalled;
     private long lastBackPress;
+    private String appliedTheme;
+    private int rendererCrashes;
+    private long lastRendererCrashAt;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(ThemeSupport.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        appliedTheme = ServerStore.theme(this);
         setContentView(R.layout.activity_main);
         bindViews();
         applySystemBars();
@@ -128,6 +151,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (!ServerStore.theme(this).equals(appliedTheme)) {
+            recreate();
+            return;
+        }
         if (webView != null) webView.onResume();
     }
 
@@ -159,6 +186,10 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
+        if (popupLayer.getVisibility() == View.VISIBLE) {
+            closePopup();
+            return;
+        }
         if (connectPanel.getVisibility() == View.VISIBLE) {
             if (currentUrl != null) {
                 showWeb();
@@ -195,11 +226,16 @@ public final class MainActivity extends Activity {
 
     private void bindViews() {
         root = findViewById(R.id.root);
+        appBar = findViewById(R.id.app_bar);
         webView = findViewById(R.id.web_view);
         pageProgress = findViewById(R.id.page_progress);
+        popupLayer = findViewById(R.id.popup_layer);
+        popupContainer = findViewById(R.id.popup_container);
+        popupTitle = findViewById(R.id.popup_title);
         connectPanel = findViewById(R.id.connect_panel);
         errorPanel = findViewById(R.id.error_panel);
         bootPanel = findViewById(R.id.boot_panel);
+        bootTitle = findViewById(R.id.boot_title);
         bootStatus = findViewById(R.id.boot_status);
         bootProgress = findViewById(R.id.boot_progress);
         bootRetryButton = findViewById(R.id.boot_retry_button);
@@ -214,6 +250,21 @@ public final class MainActivity extends Activity {
         Button retryButton = findViewById(R.id.retry_button);
         Button changeHostButton = findViewById(R.id.change_host_button);
         Button runLocalButton = findViewById(R.id.run_local_button);
+
+        backButton = findViewById(R.id.app_bar_back);
+        refreshButton = findViewById(R.id.app_bar_refresh);
+        ImageButton settings = findViewById(R.id.app_bar_settings);
+        backButton.setOnClickListener(view -> navigateBack());
+        refreshButton.setOnClickListener(view -> {
+            if (webView != null) webView.reload();
+        });
+        settings.setOnClickListener(view ->
+                startActivity(new Intent(this, SettingsActivity.class)));
+        findViewById(R.id.popup_close).setOnClickListener(view -> closePopup());
+
+        Button cloudButton = findViewById(R.id.cloud_button);
+        cloudButton.setVisibility(CloudHost.isConfigured() ? View.VISIBLE : View.GONE);
+        cloudButton.setOnClickListener(view -> connect(CloudHost.URL));
 
         connectButton.setOnClickListener(view -> connectFromInput());
         pasteButton.setOnClickListener(view -> pasteLoginLink());
@@ -278,7 +329,7 @@ public final class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
-        settings.setSupportMultipleWindows(false);
+        settings.setSupportMultipleWindows(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setSupportZoom(false);
@@ -374,17 +425,21 @@ public final class MainActivity extends Activity {
     }
 
     private void openLocalHost(String url) {
+        // The bundled Host picks a new port and token on every launch, so its URL is never a
+        // useful recent entry; the local preference restores it instead.
         currentUrl = url;
-        ServerStore.remember(this, url);
         showWeb();
         webView.loadUrl(url);
     }
 
     private void showBoot() {
+        closePopup();
+        showAppBar(false);
         connectPanel.setVisibility(View.GONE);
         errorPanel.setVisibility(View.GONE);
         webView.setVisibility(View.GONE);
         bootPanel.setVisibility(View.VISIBLE);
+        bootTitle.setText(R.string.boot_title_starting);
         bootProgress.setVisibility(View.VISIBLE);
         bootStatus.setVisibility(View.VISIBLE);
         bootStatus.setText(R.string.local_host_unpacking);
@@ -393,10 +448,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showBootFailure(String detail) {
+        showAppBar(false);
         bootPanel.setVisibility(View.VISIBLE);
         webView.setVisibility(View.GONE);
         connectPanel.setVisibility(View.GONE);
         errorPanel.setVisibility(View.GONE);
+        bootTitle.setText(R.string.boot_title_failed);
         bootProgress.setVisibility(View.GONE);
         bootStatus.setText(detail == null || detail.isEmpty()
                 ? getString(R.string.error_body) : detail);
@@ -466,7 +523,67 @@ public final class MainActivity extends Activity {
         webView.loadUrl(currentUrl);
     }
 
+    private void navigateBack() {
+        if (webView == null) return;
+        if (webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            showConnectPanel(currentUrl);
+        }
+    }
+
+    /**
+     * Opens the child WebView a JavaScript {@code window.open} requested. The Host's browser sign-in
+     * preopens a tab and navigates it to the authorization page; without a child view that tab is
+     * dropped and the client is left on a blank screen.
+     */
+    private void openPopup(WebView.WebViewTransport transport) {
+        closePopup();
+        WebView popup = new WebView(this);
+        WebSettings settings = popup.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
+        settings.setSupportMultipleWindows(true);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setUserAgentString(webView.getSettings().getUserAgentString());
+        CookieManager.getInstance().setAcceptThirdPartyCookies(popup, true);
+        popup.setBackgroundColor(getColor(R.color.dsh_surface));
+        popup.setWebViewClient(new PopupClient());
+        popup.setWebChromeClient(new HostChromeClient());
+        popup.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        popupContainer.addView(popup);
+        popupView = popup;
+        popupLayer.setVisibility(View.VISIBLE);
+        popupTitle.setText(getString(R.string.popup_title));
+        transport.setWebView(popup);
+    }
+
+    private void closePopup() {
+        if (popupView != null) {
+            popupContainer.removeView(popupView);
+            popupView.destroy();
+            popupView = null;
+        }
+        if (popupLayer != null) popupLayer.setVisibility(View.GONE);
+    }
+
+    /**
+     * Shows the app bar. Back and refresh apply only while a page is loaded; the settings entry
+     * stays reachable from the connect, boot, and error screens.
+     *
+     * @param pageActions whether the current screen has a loaded page to navigate
+     */
+    private void showAppBar(boolean pageActions) {
+        appBar.setVisibility(View.VISIBLE);
+        backButton.setVisibility(pageActions ? View.VISIBLE : View.GONE);
+        refreshButton.setVisibility(pageActions ? View.VISIBLE : View.GONE);
+    }
+
     private void showWeb() {
+        showAppBar(true);
         connectPanel.setVisibility(View.GONE);
         bootPanel.setVisibility(View.GONE);
         errorPanel.setVisibility(View.GONE);
@@ -474,16 +591,20 @@ public final class MainActivity extends Activity {
     }
 
     private void showConnectPanel(String prefill) {
+        closePopup();
+        showAppBar(false);
         errorPanel.setVisibility(View.GONE);
         bootPanel.setVisibility(View.GONE);
         webView.setVisibility(View.GONE);
         connectPanel.setVisibility(View.VISIBLE);
         if (prefill != null) urlInput.setText(prefill);
         renderRecentHosts();
-        urlInput.requestFocus();
+        urlInput.clearFocus();
     }
 
     private void showError(String detail) {
+        closePopup();
+        showAppBar(false);
         connectPanel.setVisibility(View.GONE);
         bootPanel.setVisibility(View.GONE);
         webView.setVisibility(View.GONE);
@@ -494,9 +615,15 @@ public final class MainActivity extends Activity {
         errorMessage.setText(message);
     }
 
+    private static boolean isLoopback(String url) {
+        return url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")
+                || url.startsWith("https://127.0.0.1") || url.startsWith("https://localhost");
+    }
+
     private void renderRecentHosts() {
         recentList.removeAllViews();
         List<String> hosts = ServerStore.recent(this);
+        hosts.removeIf(MainActivity::isLoopback);
         recentHeader.setVisibility(hosts.isEmpty() ? View.GONE : View.VISIBLE);
         for (String host : hosts) {
             recentList.addView(recentHostRow(host));
@@ -578,6 +705,7 @@ public final class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             pageProgress.setVisibility(View.GONE);
+            if (url != null && !url.startsWith("about:")) rendererCrashes = 0;
             installDownloadBridge();
         }
 
@@ -593,7 +721,16 @@ public final class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             Log.w(TAG, "WebView renderer exited (crashed=" + detail.didCrash() + ")");
-            replaceWebView();
+            long now = SystemClock.elapsedRealtime();
+            rendererCrashes = now - lastRendererCrashAt < RENDERER_CRASH_WINDOW_MS
+                    ? rendererCrashes + 1 : 1;
+            lastRendererCrashAt = now;
+            if (rendererCrashes >= RENDERER_CRASH_LIMIT) {
+                replaceWebView(false);
+                showError(getString(R.string.renderer_repeated));
+                return true;
+            }
+            replaceWebView(true);
             return true;
         }
     }
@@ -648,17 +785,56 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** Navigation for the sign-in child window: same external-scheme rules, its own title. */
+    private final class PopupClient extends WebViewClient {
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            return openExternallyIfNeeded(request.getUrl());
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (view == popupView && url != null && !url.startsWith("about:")) {
+                popupTitle.setText(url);
+            }
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            Log.w(TAG, "popup renderer exited (crashed=" + detail.didCrash() + ")");
+            if (view == popupView) closePopup();
+            return true;
+        }
+    }
+
     private final class HostChromeClient extends WebChromeClient {
 
         @Override
         public void onProgressChanged(WebView view, int progress) {
+            if (view != webView) return;
             pageProgress.setProgress(progress);
             pageProgress.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
         }
 
         @Override
+        public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture,
+                Message resultMsg) {
+            if (view == popupView) return false;
+            if (!(resultMsg.obj instanceof WebView.WebViewTransport)) return false;
+            openPopup((WebView.WebViewTransport) resultMsg.obj);
+            resultMsg.sendToTarget();
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView window) {
+            if (window == popupView) closePopup();
+        }
+
+        @Override
         public boolean onConsoleMessage(ConsoleMessage message) {
-            Log.d(TAG, "console [" + message.messageLevel().name().toLowerCase() + "] "
+            Log.d(TAG, "console [" + message.messageLevel().name().toLowerCase(Locale.ROOT) + "] "
                     + message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
             return true;
         }
@@ -812,7 +988,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void replaceWebView() {
+    /**
+     * Replaces a WebView whose renderer exited; a dead renderer cannot load again.
+     *
+     * @param reload whether to load the current page into the new WebView
+     */
+    private void replaceWebView(boolean reload) {
         ViewGroup parent = (ViewGroup) webView.getParent();
         int index = parent.indexOfChild(webView);
         parent.removeView(webView);
@@ -823,7 +1004,7 @@ public final class MainActivity extends Activity {
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT));
         configureWebView();
-        if (currentUrl != null) {
+        if (reload && currentUrl != null) {
             showWeb();
             webView.loadUrl(currentUrl);
         }

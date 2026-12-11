@@ -60,6 +60,12 @@
                     android:scheme="dsh" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="@string/settings_title"
+            android:parentActivityName=".MainActivity" />
     </application>
 
 </manifest>

@@ -33,6 +33,8 @@ printf 'sdk.dir=/path/to/android-sdk\n' > local.properties
 
 The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Install it with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
+Set `DSH_CLOUD_URL` to a hosted deployment URL to show the connect screen's **Use cloud** button; an unset value hides it.
+
 Run the checks with `./gradlew :app:testDebugUnitTest :app:lintDebug`.
 
 `versionName` comes from the repository root `package.json`, so the application reports the same version as the Web and Desktop applications.
@@ -45,9 +47,11 @@ The app extracts the runtime into its private files directory on first launch, t
 - `bash` is linked from the runtime `bin` directory, so the shell tool the Host spawns resolves through `PATH`; `LD_LIBRARY_PATH` points at the native library directory for the same reason.
 - Two Android stubs ship with the runtime. `flock` reports the single Host process as uncontended instead of reading `/proc` through a native addon that has no Android build. `node-addon-require-builtin` becomes a JavaScript shim, and Node runs with `--expose-internals`, which gives the Host the module-loader access the native addon would have provided.
 - `DSH_PERMISSION_MODE=danger-full-access` is set for the child process: it runs as this app's user inside the app's private directory, where the file-effect sandbox has nothing to confine and its native addon has no Android build.
-- `HOME` and `TMPDIR` are app-private directories, and the process starts in the app-private `workspace` directory, which the client offers as a workspace.
+- `HOME` and `TMPDIR` are app-private directories, and the process starts in the app-private `workspace` directory, which the client offers as a workspace. `HOME/Documents/deepseek-harness/default-workspace` is also created: the workspace picker starts at `HOME`, and the Host's first-use Workspace resolves under `Documents`, so both directories must exist.
 
 The Host binds a loopback port chosen by the system and prints `dsh web: <url>`; the app loads that URL, token included, so the local Host needs no sign-in step. The Host stops when the app process ends.
+
+The runtime patches two filesystem assumptions that Android app data does not share: session metadata falls back to a direct `rename` when hard links are denied, and the JSON store replaces a record in place when `rename` over an existing entry is rejected. The asset manifest carries a runtime revision so an install with an earlier tree re-extracts it.
 
 ## Connect to a Host on a computer
 
@@ -57,7 +61,7 @@ Choose **Connect to a computer** on the boot or connect screen. The Web server b
 pnpm dsh --profile web --host 192.168.1.10
 ```
 
-Enter that address, or paste a login link from **Settings → Remote connection** on a signed-in device. The Host's login page also accepts a token and offers device pairing, which the owner approves from a signed-in browser. Recent Hosts are stored on the device; long-press one to remove it.
+Enter that address, or paste a login link from **Settings → Remote connection** on a signed-in device. **Use cloud** opens a hosted deployment when the build supplies `DSH_CLOUD_URL`. The Host's login page also accepts a token and offers device pairing, which the owner approves from a signed-in browser. Recent Hosts are stored on the device; long-press one to remove it.
 
 The application accepts `dsh://open?url=<encoded>` to connect directly and `dsh://connect?url=<encoded>` to open the connect screen with the address filled in.
 
@@ -67,6 +71,7 @@ The application accepts `dsh://open?url=<encoded>` to connect directly and `dsh:
 - File inputs open the system document picker, including multiple selection.
 - Camera and microphone requests from the page are granted only after the Android runtime permission is approved.
 - The system bars are transparent and page content is padded by the status bar, navigation bar, display cutout, and on-screen keyboard insets.
+- The app bar stays visible on the connect, boot, and error screens, so **Settings** is reachable everywhere.
 - Back walks the Web history, returns from the error, connect, and boot screens, and exits after a second press.
 - The launcher icon is the Desktop application icon as an adaptive icon with a monochrome layer for themed icons.
 

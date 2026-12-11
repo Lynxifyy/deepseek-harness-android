@@ -1,26 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DSH</string>
+    <string name="app_title">DeepSeek Harness</string>
     <string name="brand_icon_description">DeepSeek Harness</string>
 
     <string name="connect_title">DeepSeek Harness</string>
-    <string name="connect_subtitle">Connect to a DSH Host</string>
+    <string name="connect_hero">Connect to a DSH Host</string>
+    <string name="connect_subtitle">Run the Host on this device, or open one elsewhere.</string>
     <string name="connect_hint">http://192.168.1.10:3080</string>
     <string name="connect_action">Connect</string>
     <string name="connect_paste">Paste login link</string>
+    <string name="connect_cloud">Use cloud</string>
     <string name="connect_recent">Recent hosts</string>
-    <string name="connect_help">Run `dsh --profile web --host &lt;this computer\'s LAN IP&gt;` on your computer. Sign in on the page it prints with a login link, a token, or an approved device pairing.</string>
+    <string name="connect_help">Use Cloud to open a hosted Host immediately. To run one yourself, start `dsh --profile web` on your computer and sign in on the page it prints with a login link, a token, or an approved device pairing.</string>
     <string name="connect_invalid">Enter an http:// or https:// address.</string>
     <string name="connect_clipboard_empty">The clipboard has no link.</string>
     <string name="connect_remove_message">Remove this host from the list?</string>
     <string name="connect_remove_confirm">Remove</string>
 
+    <string name="renderer_repeated">The page renderer keeps stopping. Tap Retry to reload.</string>
     <string name="error_title">Can\'t reach the Host</string>
     <string name="error_body">Check that the DSH Host is running and that this device can reach it.</string>
     <string name="error_retry">Retry</string>
     <string name="error_change_host">Change host</string>
 
     <string name="connect_run_local">Run on this device</string>
+    <string name="boot_title_starting">Starting DSH</string>
+    <string name="boot_title_failed">Can\'t start the Host</string>
     <string name="local_host_subtitle">Running on this device</string>
     <string name="local_host_unpacking">Preparing the runtime…</string>
     <string name="local_host_starting">Starting the Host…</string>
@@ -29,6 +35,39 @@
     <string name="local_host_timeout">The Host did not start in time.</string>
     <string name="local_host_exited">The Host stopped (exit code %1$d).</string>
     <string name="local_host_unsupported">This device\'s processor is not supported by the bundled runtime.</string>
+
+    <string name="app_bar_back">Back</string>
+    <string name="app_bar_refresh">Reload</string>
+    <string name="app_bar_settings">Settings</string>
+    <string name="popup_title">Sign in</string>
+    <string name="popup_close">Close</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_storage">Storage</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_theme_system">Follow system</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_summary">%1$s</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_summary">Remove cached pages and downloads; cookies and sessions stay.</string>
+    <string name="settings_clear_cookies">Sign out of websites</string>
+    <string name="settings_clear_cookies_summary">Delete WebView cookies and site data; you may need to sign in again.</string>
+    <string name="settings_clear_runtime">Reset the Host runtime</string>
+    <string name="settings_clear_runtime_summary">Delete the unpacked Host so the next start re-extracts it. Sessions on disk are kept.</string>
+    <string name="settings_clear_runtime_confirm">Reset the unpacked runtime? The next start re-extracts it.</string>
+    <string name="settings_clear_done">Done</string>
+    <string name="settings_open_downloads">Open Downloads</string>
+    <string name="settings_open_downloads_summary">Open Android\'s Downloads to see saved files.</string>
+    <string name="settings_about_version">Version %1$s (%2$d)</string>
+    <string name="settings_about_source">Source</string>
+    <string name="settings_about_releases">Releases</string>
+    <string name="settings_about_docs">Documentation</string>
+    <string name="settings_run_on_device">Run the Host on this device</string>
+    <string name="settings_run_on_device_summary">Start the bundled Host at launch instead of connecting to a computer.</string>
 
     <string name="back_to_exit">Press back again to exit</string>
     <string name="download_description">Downloading from DSH</string>

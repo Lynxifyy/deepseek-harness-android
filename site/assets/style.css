@@ -180,3 +180,5 @@ footer a { color: var(--ink); }
   h1 { font-size: 34px; }
   .tagline { font-size: 17px; }
 }
+
+.cloud-actions { margin: 8px 0 22px; }

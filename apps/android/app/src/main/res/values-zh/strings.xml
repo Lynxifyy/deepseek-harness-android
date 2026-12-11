@@ -1,26 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DSH</string>
+    <string name="app_title">DeepSeek Harness</string>
     <string name="brand_icon_description">DeepSeek Harness</string>
 
     <string name="connect_title">DeepSeek Harness</string>
-    <string name="connect_subtitle">连接到 DSH 主机</string>
+    <string name="connect_hero">连接到 DSH 主机</string>
+    <string name="connect_subtitle">在本机运行 Host，或连接到其他位置。</string>
     <string name="connect_hint">http://192.168.1.10:3080</string>
     <string name="connect_action">连接</string>
     <string name="connect_paste">粘贴登录链接</string>
+    <string name="connect_cloud">使用云端</string>
     <string name="connect_recent">最近的主机</string>
-    <string name="connect_help">在电脑上运行 `dsh --profile web --host &lt;本机局域网 IP&gt;`，然后用登录链接、令牌或已批准的设备配对登录它打印出的页面。</string>
+    <string name="connect_help">点击“使用云端”可立即打开托管的 Host。若要自己运行，请在电脑上启动 `dsh --profile web`，然后用登录链接、令牌或已批准的设备配对登录它打印出的页面。</string>
     <string name="connect_invalid">请输入 http:// 或 https:// 地址。</string>
     <string name="connect_clipboard_empty">剪贴板中没有链接。</string>
     <string name="connect_remove_message">要从列表中移除此主机吗？</string>
     <string name="connect_remove_confirm">移除</string>
 
+    <string name="renderer_repeated">页面渲染进程反复停止。点按“重试”重新加载。</string>
     <string name="error_title">无法连接到主机</string>
     <string name="error_body">请确认 DSH 主机正在运行，并且此设备可以访问它。</string>
     <string name="error_retry">重试</string>
     <string name="error_change_host">更换主机</string>
 
     <string name="connect_run_local">在此设备上运行</string>
+    <string name="boot_title_starting">正在启动 DSH</string>
+    <string name="boot_title_failed">无法启动 Host</string>
     <string name="local_host_subtitle">正在此设备上运行</string>
     <string name="local_host_unpacking">正在准备运行环境…</string>
     <string name="local_host_starting">正在启动 Host…</string>
@@ -29,6 +35,39 @@
     <string name="local_host_timeout">Host 启动超时。</string>
     <string name="local_host_exited">Host 已停止（退出码 %1$d）。</string>
     <string name="local_host_unsupported">内置运行环境不支持此设备的处理器。</string>
+
+    <string name="app_bar_back">返回</string>
+    <string name="app_bar_refresh">刷新</string>
+    <string name="app_bar_settings">设置</string>
+    <string name="popup_title">登录</string>
+    <string name="popup_close">关闭</string>
+
+    <string name="settings_title">设置</string>
+    <string name="settings_section_general">通用</string>
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_storage">存储</string>
+    <string name="settings_section_about">关于</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_theme_summary">%1$s</string>
+    <string name="settings_clear_cache">清除缓存</string>
+    <string name="settings_clear_cache_summary">清除缓存的页面和下载，保留 Cookie 和会话。</string>
+    <string name="settings_clear_cookies">退出网站登录</string>
+    <string name="settings_clear_cookies_summary">删除 WebView 的 Cookie 和站点数据，可能需要重新登录。</string>
+    <string name="settings_clear_runtime">重置 Host 运行环境</string>
+    <string name="settings_clear_runtime_summary">删除已解压的 Host，下次启动时重新解压。磁盘上的会话会保留。</string>
+    <string name="settings_clear_runtime_confirm">重置已解压的运行环境？下次启动会重新解压。</string>
+    <string name="settings_clear_done">完成</string>
+    <string name="settings_open_downloads">打开下载</string>
+    <string name="settings_open_downloads_summary">打开 Android 的下载，查看已保存的文件。</string>
+    <string name="settings_about_version">版本 %1$s（%2$d）</string>
+    <string name="settings_about_source">源代码</string>
+    <string name="settings_about_releases">发布</string>
+    <string name="settings_about_docs">文档</string>
+    <string name="settings_run_on_device">在此设备上运行 Host</string>
+    <string name="settings_run_on_device_summary">启动时运行内置 Host，而不是连接到电脑。</string>
 
     <string name="back_to_exit">再按一次返回键退出</string>
     <string name="download_description">正在从 DSH 下载</string>

@@ -50,9 +50,11 @@ public final class LocalHost {
      * @return a shipped ABI the device can execute, or {@code null}
      */
     private static String runtimeAbi() {
-        for (String supported : Build.SUPPORTED_ABIS) {
+        String[] supported = Build.SUPPORTED_ABIS;
+        if (supported == null) return null;
+        for (String deviceAbi : supported) {
             for (String shipped : SHIPPED_ABIS) {
-                if (supported.equals(shipped)) return shipped;
+                if (shipped.equals(deviceAbi)) return shipped;
             }
         }
         return null;
@@ -69,7 +71,8 @@ public final class LocalHost {
 
     private static final String RUNTIME_ASSET = "runtime/node_modules.zip";
     private static final String MANIFEST_ASSET = "runtime/manifest.json";
-    private static final String VERSION_MARKER = ".version";
+    static final String VERSION_MARKER_NAME = ".version";
+    private static final String VERSION_MARKER = VERSION_MARKER_NAME;
 
     private static final long START_TIMEOUT_SECONDS = 600;
 
@@ -225,6 +228,13 @@ public final class LocalHost {
             for (String directory : new String[] {"home", "tmp"}) {
                 File created = new File(context.getFilesDir(), directory);
                 if (!created.isDirectory() && !created.mkdirs()) throw new IOException("cannot create " + created);
+            }
+            // The workspace picker starts at HOME and the first-use Workspace resolves under
+            // Documents; both must exist or the picker lists nothing and selection fails.
+            File defaultWorkspace = new File(new File(context.getFilesDir(), "home"),
+                    "Documents/deepseek-harness/default-workspace");
+            if (!defaultWorkspace.isDirectory() && !defaultWorkspace.mkdirs()) {
+                throw new IOException("cannot create " + defaultWorkspace);
             }
             linkBinaries();
             installUserDirsShim();

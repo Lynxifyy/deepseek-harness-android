@@ -54,6 +54,12 @@ const TERMUX_PACKAGES = {
 /** Executables the Host spawns, by Termux name, and the library name they ship under. */
 const EXECUTABLES = { node: 'libnode.so', bash: 'libbash.so' }
 
+/**
+ * Revision of the shipped Host tree. The app re-unpacks when this changes, so
+ * a runtime patch reaches installs that already have an earlier tree.
+ */
+const RUNTIME_REVISION = 3
+
 const REQUIRE_BUILTIN_PATH = 'node_modules/node-addon-require-builtin/lib/index.js'
 const REQUIRE_BUILTIN_MARKER = 'Android has no prebuilt binding'
 const REQUIRE_BUILTIN_STUB = `"use strict";
@@ -114,6 +120,30 @@ const SESSION_PERSISTENCE_LINK_BLOCK_PATCHED = `\ttry {
 \t\t}
 \t\tthrow error;
 \t}`
+
+// Android app data can reject `rename()` over an existing entry (the per-record
+// session metadata is replaced on every update), so the JSON store replaces in
+// place after removing the target, then falls back to a direct write.
+const STORAGE_ATOMIC_PATH = 'node_modules/@deepseek-ai/dsh-storage-json/lib/index.js'
+const STORAGE_ATOMIC_MARKER = 'Android can reject rename over an existing entry'
+const STORAGE_ATOMIC_IMPORT = 'import { mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";'
+const STORAGE_ATOMIC_IMPORT_PATCHED = 'import { mkdir, open, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";'
+const STORAGE_ATOMIC_BLOCK = '\t\tawait rename(tmp, path);\n\t\tawait fsyncDirectory(dirname(path));'
+const STORAGE_ATOMIC_BLOCK_PATCHED = `\t\ttry {
+\t\t\tawait rename(tmp, path);
+\t\t} catch (renameError) {
+\t\t\t/* Android can reject rename over an existing entry; replace in place. */
+\t\t\tconst denied = renameError && (renameError.code === "EACCES" || renameError.code === "EPERM" || renameError.code === "EIO" || renameError.code === "EBUSY" || renameError.code === "ENOTSUP" || renameError.code === "EOPNOTSUPP" || renameError.code === "EXDEV");
+\t\t\tif (!denied) throw renameError;
+\t\t\tawait rm(path, { force: true });
+\t\t\ttry {
+\t\t\t\tawait rename(tmp, path);
+\t\t\t} catch (retryError) {
+\t\t\t\tawait writeFile(path, data, "utf8");
+\t\t\t\tawait rm(tmp, { force: true });
+\t\t\t}
+\t\t}
+\t\tawait fsyncDirectory(dirname(path));`
 
 const FLOCK_PATH = 'node_modules/@deepseek-ai/node-addon-system/lib/flock.js'
 const FLOCK_MARKER = 'Android ships no prebuilt addon'
@@ -286,6 +316,18 @@ function patchSessionPersistence(path) {
       .replace(SESSION_PERSISTENCE_FS_INTERNALS, SESSION_PERSISTENCE_FS_INTERNALS_PATCHED))
 }
 
+/** Let the JSON store replace records when the filesystem rejects rename over a target. */
+function patchStorageAtomic(path) {
+  if (!existsSync(path)) throw new Error('[runtime] storage-json lib missing; update the patch')
+  const source = readFileSync(path, 'utf8')
+  if (source.includes(STORAGE_ATOMIC_MARKER)) return
+  if (!source.includes(STORAGE_ATOMIC_IMPORT)) throw new Error('[runtime] storage-json imports changed; update the patch')
+  if (!source.includes(STORAGE_ATOMIC_BLOCK)) throw new Error('[runtime] storage-json atomic block changed; update the patch')
+  writeFileSync(path, source
+    .replace(STORAGE_ATOMIC_IMPORT, STORAGE_ATOMIC_IMPORT_PATCHED)
+    .replace(STORAGE_ATOMIC_BLOCK, STORAGE_ATOMIC_BLOCK_PATCHED))
+}
+
 /** Replace the native session lock with the single-process stub and drop build-only files. */
 function prepareHostTree(minimal) {
   const flock = join(minimal, FLOCK_PATH)
@@ -301,6 +343,7 @@ function prepareHostTree(minimal) {
     writeFileSync(requireBuiltin, REQUIRE_BUILTIN_STUB)
   }
   patchSessionPersistence(join(minimal, SESSION_PERSISTENCE_PATH))
+  patchStorageAtomic(join(minimal, STORAGE_ATOMIC_PATH))
   let pruned = 0
   // Only a package root's own test and doc directories are build-only; a nested `doc`
   // directory can be imported code, as in the `yaml` package.
@@ -428,7 +471,8 @@ async function writeAssetZip(minimal, dshVersion) {
   for (const [path, name] of entries) await writer.add(path, name)
   await writer.close()
   const bytes = statSync(target).size
-  writeFileSync(join(ASSET_DIR, 'manifest.json'), `${JSON.stringify({ version: dshVersion, bytes, entries: entries.length }, null, 2)}\n`)
+  const version = `${dshVersion}+android.${RUNTIME_REVISION}`
+  writeFileSync(join(ASSET_DIR, 'manifest.json'), `${JSON.stringify({ version, bytes, entries: entries.length }, null, 2)}\n`)
   console.log(`[runtime] wrote ${(bytes / 1e6).toFixed(1)} MB asset zip (${entries.length} files)`)
 }
 

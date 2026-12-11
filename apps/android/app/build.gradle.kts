@@ -15,9 +15,13 @@ android {
         applicationId = "ai.deepseek.dsh.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = workspaceVersion
         resourceConfigurations += listOf("en", "zh")
+        // A hosted DSH entry for the connect screen's Cloud button. Empty hides the button; set
+        // DSH_CLOUD_URL at build time (for example in CI) to publish a cloud deployment.
+        val cloudUrl = (System.getenv("DSH_CLOUD_URL") ?: "").replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "CLOUD_URL", "\"$cloudUrl\"")
         ndk {
             // The bundled Host runtime ships for 64-bit ARM devices; x86_64 is included for
             // emulators and split APKs (override with -PdshAbis=x86_64,arm64-v8a).

@@ -17,7 +17,13 @@ public final class ServerStore {
     private static final String KEY_CURRENT = "current";
     private static final String KEY_RECENT = "recent";
     private static final String KEY_LOCAL = "local";
+    private static final String KEY_THEME = "theme";
     private static final int RECENT_LIMIT = 6;
+
+    /** Theme values understood by {@link #theme(Context)} and the WebView's color scheme. */
+    public static final String THEME_SYSTEM = "system";
+    public static final String THEME_LIGHT = "light";
+    public static final String THEME_DARK = "dark";
 
     private ServerStore() {}
 
@@ -67,7 +73,7 @@ public final class ServerStore {
      * Returns the recent Hosts, most recent first.
      *
      * @param context application context
-     * @return an immutable list; empty when nothing has been stored
+     * @return a fresh, modifiable list; empty when nothing has been stored
      */
     public static List<String> recent(Context context) {
         String stored = prefs(context).getString(KEY_RECENT, null);
@@ -105,6 +111,26 @@ public final class ServerStore {
      */
     public static void prefersLocalHost(Context context, boolean prefer) {
         prefs(context).edit().putBoolean(KEY_LOCAL, prefer).apply();
+    }
+
+    /**
+     * Returns the app's color scheme preference.
+     *
+     * @param context application context
+     * @return {@link #THEME_LIGHT}, {@link #THEME_DARK}, or {@link #THEME_SYSTEM}
+     */
+    public static String theme(Context context) {
+        return prefs(context).getString(KEY_THEME, THEME_SYSTEM);
+    }
+
+    /**
+     * Records the app's color scheme preference.
+     *
+     * @param context application context
+     * @param theme {@link #THEME_LIGHT}, {@link #THEME_DARK}, or {@link #THEME_SYSTEM}
+     */
+    public static void theme(Context context, String theme) {
+        prefs(context).edit().putString(KEY_THEME, theme).apply();
     }
 
     private static String encode(List<String> urls) {
