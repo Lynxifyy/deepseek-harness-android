@@ -23,7 +23,10 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -651,6 +654,49 @@ public final class MainActivity extends Activity {
         public void onProgressChanged(WebView view, int progress) {
             pageProgress.setProgress(progress);
             pageProgress.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
+        }
+
+        @Override
+        public boolean onConsoleMessage(ConsoleMessage message) {
+            Log.d(TAG, "console [" + message.messageLevel().name().toLowerCase() + "] "
+                    + message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+            return true;
+        }
+
+        @Override
+        public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setCancelable(false)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+                    .setOnDismissListener(dialog -> result.cancel())
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            new AlertDialog.Builder(MainActivity.this)
+                    .setMessage(message)
+                    .setCancelable(true)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> result.cancel())
+                    .show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message, String defaultValue,
+                JsPromptResult result) {
+            final EditText input = new EditText(MainActivity.this);
+            input.setText(defaultValue);
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle(message)
+                    .setView(input)
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm(input.getText().toString()))
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> result.cancel())
+                    .show();
+            return true;
         }
 
         @Override

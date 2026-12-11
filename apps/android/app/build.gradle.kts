@@ -19,8 +19,10 @@ android {
         versionName = workspaceVersion
         resourceConfigurations += listOf("en", "zh")
         ndk {
-            // The bundled Host runtime ships one Android build, for 64-bit ARM devices.
-            abiFilters += listOf("arm64-v8a")
+            // The bundled Host runtime ships for 64-bit ARM devices; x86_64 is included for
+            // emulators and split APKs (override with -PdshAbis=x86_64,arm64-v8a).
+            val abis = (findProperty("dshAbis") as String?)?.split(",")?.filter(String::isNotBlank) ?: listOf("arm64-v8a")
+            abiFilters += abis
         }
     }
 

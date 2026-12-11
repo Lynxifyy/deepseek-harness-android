@@ -41,8 +41,25 @@ public final class LocalHost {
 
     private static final String TAG = "DshAndroid";
 
+    /** The ABIs the app ships a Host runtime for. */ 
+    private static final String[] SHIPPED_ABIS = {"arm64-v8a", "x86_64"};
+
+    /**
+     * The first of this device's ABIs the bundled runtime supports.
+     *
+     * @return a shipped ABI the device can execute, or {@code null}
+     */
+    private static String runtimeAbi() {
+        for (String supported : Build.SUPPORTED_ABIS) {
+            for (String shipped : SHIPPED_ABIS) {
+                if (supported.equals(shipped)) return shipped;
+            }
+        }
+        return null;
+    }
+
     /** The ABI the bundled runtime is built for. */
-    private static final String RUNTIME_ABI = "arm64-v8a";
+    private static final String RUNTIME_ABI = runtimeAbi();
 
     /** Node entry point of the Host inside the unpacked tree. */
     static final String ENTRY = "node_modules/@deepseek-ai/dsh/lib/bin.js";
@@ -54,7 +71,7 @@ public final class LocalHost {
     private static final String MANIFEST_ASSET = "runtime/manifest.json";
     private static final String VERSION_MARKER = ".version";
 
-    private static final long START_TIMEOUT_SECONDS = 180;
+    private static final long START_TIMEOUT_SECONDS = 600;
 
     /** Receives Host lifecycle events. Callbacks arrive on a background thread. */
     public interface Listener {
@@ -210,6 +227,7 @@ public final class LocalHost {
                 if (!created.isDirectory() && !created.mkdirs()) throw new IOException("cannot create " + created);
             }
             linkBinaries();
+            installUserDirsShim();
 
             listener.onStarting(context.getString(R.string.local_host_starting));
             launch(listener);
@@ -301,12 +319,39 @@ public final class LocalHost {
         String nativeLibDir = context.getApplicationInfo().nativeLibraryDir;
         for (String[] entry : new String[][] {{"bash", "libbash.so"}, {"node", "libnode.so"}}) {
             File link = new File(bin, entry[0]);
-            if (link.exists()) continue;
             try {
+                // A fresh install renames the APK directory, which leaves an existing symlink
+                // dangling; recreate it. File.exists follows the target, so check the link itself.
+                if (java.nio.file.Files.isSymbolicLink(link.toPath()) && !link.delete()) continue;
+                if (link.exists()) continue;
                 Os.symlink(new File(nativeLibDir, entry[1]).getAbsolutePath(), link.getAbsolutePath());
             } catch (Exception unavailable) {
                 Log.w(TAG, "Could not link " + entry[0], unavailable);
             }
+        }
+    }
+
+    /**
+     * Installs a minimal {@code xdg-user-dir} DOCUMENTS provider, which the Host's first-use
+     * Workspace lookup runs on Linux but no Android distribution ships.
+     */
+    private void installUserDirsShim() {
+        File bin = new File(context.getFilesDir(), "bin");
+        if (!bin.isDirectory() && !bin.mkdirs()) return;
+        File shim = new File(bin, "xdg-user-dir");
+        if (shim.exists()) return;
+        String documents = new File(new File(context.getFilesDir(), "home"), "Documents").getAbsolutePath();
+        String contents = "#!/system/bin/sh\n"
+                + "if [ \"$1\" = DOCUMENTS ]; then\n"
+                + "  printf '%s\\n' \"" + documents + "\"\n"
+                + "fi\nexit 0\n";
+        try (OutputStream out = new FileOutputStream(shim)) {
+            out.write(contents.getBytes(StandardCharsets.UTF_8));
+            if (!shim.setExecutable(true)) {
+                Log.w(TAG, "Could not mark xdg-user-dir executable");
+            }
+        } catch (IOException unavailable) {
+            Log.w(TAG, "Could not write xdg-user-dir", unavailable);
         }
     }
 

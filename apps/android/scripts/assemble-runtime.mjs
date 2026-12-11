@@ -72,6 +72,49 @@ Object.defineProperty(api, "default", { value: api });
 module.exports = api;
 `
 
+// Android app data denies hard links, so the session-store's exclusive
+// publication falls back to rename once the target generation is confirmed
+// absent. Two structural edits accompany the block replacement: `rename` is
+// imported and added to the default fs internals the store wraps.
+const SESSION_PERSISTENCE_PATH = 'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js'
+const SESSION_PERSISTENCE_MARKER = 'the target is free'
+const SESSION_PERSISTENCE_IMPORT = 'import { link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat, truncate } from "node:fs/promises";'
+const SESSION_PERSISTENCE_IMPORT_PATCHED = 'import { link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, rename, stat, truncate } from "node:fs/promises";'
+const SESSION_PERSISTENCE_FS_INTERNALS = '\tlstat: (path) => lstat(path),\n\tlink,'
+const SESSION_PERSISTENCE_FS_INTERNALS_PATCHED = '\tlstat: (path) => lstat(path),\n\tlink,\n\trename,'
+const SESSION_PERSISTENCE_LINK_BLOCK = `\ttry {
+\t\tawait internals.fs.link(staged, currentPath);
+\t} catch (error) {
+\t\t/* v8 ignore else -- a non-collision filesystem error propagates unchanged. */
+\t\tif (isEEXIST(error)) return false;
+\t\t/* v8 ignore next -- the filesystem error is already complete. */
+\t\tthrow error;
+\t}`
+const SESSION_PERSISTENCE_LINK_BLOCK_PATCHED = `\ttry {
+\t\tawait internals.fs.link(staged, currentPath);
+\t} catch (error) {
+\t\t/* v8 ignore else -- a non-collision filesystem error propagates unchanged. */
+\t\tif (isEEXIST(error)) return false;
+\t\t/* Android app data rejects hard links, so publish by rename once the target is free. */
+\t\tif (error && (error.code === "EACCES" || error.code === "EPERM" || error.code === "ENOTSUP" || error.code === "EOPNOTSUPP" || error.code === "EXDEV")) {
+\t\t\ttry {
+\t\t\t\tawait internals.fs.lstat(currentPath);
+\t\t\t\treturn false;
+\t\t\t} catch (_targetAbsent) {
+\t\t\t\ttry {
+\t\t\t\t\tawait internals.fs.rename(staged, currentPath);
+\t\t\t\t} catch (renameError) {
+\t\t\t\t\t/* v8 ignore next -- a duplicate publication lost the race before rename. */
+\t\t\t\t\tif (isEEXIST(renameError)) return false;
+\t\t\t\t\tthrow error;
+\t\t\t\t}
+\t\t\t\tawait syncDirectory(dirname(currentPath), internals);
+\t\t\t\treturn true;
+\t\t\t}
+\t\t}
+\t\tthrow error;
+\t}`
+
 const FLOCK_PATH = 'node_modules/@deepseek-ai/node-addon-system/lib/flock.js'
 const FLOCK_MARKER = 'Android ships no prebuilt addon'
 const FLOCK_STUB = `/** Android ships no prebuilt addon; the app runs one Host process, so the session lock is uncontended. */
@@ -228,6 +271,21 @@ function installHostTree(dshVersion, force) {
   return minimal
 }
 
+/** Let the session store publish migrated generations on filesystems that reject hard links. */
+function patchSessionPersistence(path) {
+  if (!existsSync(path)) throw new Error('[runtime] session-persistence lib missing; update the patch')
+  const source = readFileSync(path, 'utf8')
+  if (source.includes(SESSION_PERSISTENCE_MARKER)) return
+  if (!source.includes(SESSION_PERSISTENCE_IMPORT)) throw new Error('[runtime] session-persistence imports changed; update the patch')
+  if (!source.includes(SESSION_PERSISTENCE_LINK_BLOCK)) throw new Error('[runtime] session-persistence publish block changed; update the patch')
+  if (!source.includes(SESSION_PERSISTENCE_FS_INTERNALS)) throw new Error('[runtime] session-persistence fs internals changed; update the patch')
+  writeFileSync(path,
+    source
+      .replace(SESSION_PERSISTENCE_IMPORT, SESSION_PERSISTENCE_IMPORT_PATCHED)
+      .replace(SESSION_PERSISTENCE_LINK_BLOCK, SESSION_PERSISTENCE_LINK_BLOCK_PATCHED)
+      .replace(SESSION_PERSISTENCE_FS_INTERNALS, SESSION_PERSISTENCE_FS_INTERNALS_PATCHED))
+}
+
 /** Replace the native session lock with the single-process stub and drop build-only files. */
 function prepareHostTree(minimal) {
   const flock = join(minimal, FLOCK_PATH)
@@ -242,6 +300,7 @@ function prepareHostTree(minimal) {
   if (existsSync(requireBuiltin) && !readFileSync(requireBuiltin, 'utf8').includes(REQUIRE_BUILTIN_MARKER)) {
     writeFileSync(requireBuiltin, REQUIRE_BUILTIN_STUB)
   }
+  patchSessionPersistence(join(minimal, SESSION_PERSISTENCE_PATH))
   let pruned = 0
   // Only a package root's own test and doc directories are build-only; a nested `doc`
   // directory can be imported code, as in the `yaml` package.
